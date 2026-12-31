@@ -1,0 +1,737 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Kala. — Eksperimen Loading Page</title>
+
+  <!-- Google Fonts: Newsreader (Editorial Serif), Plus Jakarta Sans (Body), JetBrains Mono (Label) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400&family=Plus+Jakarta+Sans:wght@400;500;600&display=swap"
+    rel="stylesheet"
+  />
+
+  <!-- Tailwind CSS CDN untuk utility layout & responsivitas -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Konfigurasi tema warna & font kustom Tailwind -->
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            alabaster: '#F7F6F2',
+            surface: '#FFFFFF',
+            hairline: '#E5E3DC',
+            charcoal: '#1C211E',
+            sagegray: '#666E68',
+            matcha: '#4D6B53',
+            matchahover: '#3E5743',
+          },
+          fontFamily: {
+            serif: ['Newsreader', 'Georgia', 'serif'],
+            sans: ['Plus Jakarta Sans', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+        },
+      },
+    };
+  </script>
+
+  <style>
+    /* ==========================================================================
+       1. PENGATURAN DASAR & TIPOGRAFI
+       ========================================================================== */
+    html {
+      scroll-behavior: smooth;
+      background-color: #F7F6F2;
+      color: #1C211E;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+
+    body {
+      font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+      background-color: #F7F6F2;
+      color: #1C211E;
+      overflow-x: hidden;
+    }
+
+    /* ==========================================================================
+       2. LOADING OVERLAY & FRAME GIF BULAT (INTI EKSPERIMEN)
+       ========================================================================== */
+    .loader-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background-color: rgba(247, 246, 242, 0.96);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+      transition: opacity 0.35s cubic-bezier(0.22, 1, 0.36, 1),
+                  visibility 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .loader-overlay.is-visible {
+      opacity: 1;
+      visibility: visible;
+      pointer-events: auto;
+    }
+
+    /* Kontainer animasi scale halus saat loader muncul/hilang */
+    .loader-content {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      transform: scale(0.95) translateY(6px);
+      transition: transform 0.4s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .loader-overlay.is-visible .loader-content {
+      transform: scale(1) translateY(0);
+    }
+
+    /* Pembungkus lingkaran GIF + SVG Progress Ring */
+    .gif-ring-wrapper {
+      position: relative;
+      width: 148px;
+      height: 148px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    /* SVG Progress Ring melingkar di sekeliling GIF */
+    .progress-ring-svg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      transform: rotate(-90deg); /* Mulai mengisi dari arah jam 12 */
+    }
+
+    .progress-ring-track {
+      fill: none;
+      stroke: #E5E3DC;
+      stroke-width: 2;
+    }
+
+    .progress-ring-fill {
+      fill: none;
+      stroke: #4D6B53;
+      stroke-width: 2.5;
+      stroke-linecap: round;
+      /* Keliling lingkaran (2 * PI * r) untuk r = 70 adalah ~439.82 */
+      stroke-dasharray: 439.82;
+      stroke-dashoffset: 439.82;
+    }
+
+    /* Frame bulat sempurna untuk memotong GIF yang aslinya berbentuk kotak */
+    .gif-circle-frame {
+      width: 128px;
+      height: 128px;
+      border-radius: 50%;
+      overflow: hidden;
+      border: 1px solid #E5E3DC;
+      background-color: #FFFFFF;
+      box-shadow: 0 12px 32px -10px rgba(28, 33, 30, 0.08);
+      position: relative;
+      z-index: 2;
+    }
+
+    .gif-circle-frame img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover; /* Memastikan GIF mengisi penuh lingkaran tanpa gepeng */
+      display: block;
+    }
+
+    /* ==========================================================================
+       3. TRANSISI ANTAR HALAMAN (FADE & SLIDE HALUS)
+       ========================================================================== */
+    .page-view {
+      display: none;
+      opacity: 0;
+      transform: translateY(10px);
+      transition: opacity 0.45s cubic-bezier(0.22, 1, 0.36, 1),
+                  transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .page-view.is-active {
+      display: block;
+    }
+
+    .page-view.is-shown {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    /* Garis bawah halus untuk menu navigasi aktif */
+    .nav-link {
+      position: relative;
+      transition: color 0.2s ease;
+    }
+
+    .nav-link::after {
+      content: '';
+      position: absolute;
+      left: 0;
+      bottom: -4px;
+      width: 100%;
+      height: 1.5px;
+      background-color: #4D6B53;
+      transform: scaleX(0);
+      transform-origin: right;
+      transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .nav-link.is-active::after,
+    .nav-link:hover::after {
+      transform: scaleX(1);
+      transform-origin: left;
+    }
+  </style>
+</head>
+
+<body class="min-h-screen flex flex-col selection:bg-matcha/15 selection:text-charcoal">
+
+  <!-- ========================================================================
+       LOADING SCREEN OVERLAY (GIF HAMSTER BULAT + PROGRESS RING)
+       ======================================================================== -->
+  <div id="loaderOverlay" class="loader-overlay is-visible" aria-live="polite" role="status">
+    <div class="loader-content">
+      <!-- Lingkaran GIF + Progress Ring SVG -->
+      <div class="gif-ring-wrapper">
+        <svg class="progress-ring-svg" viewBox="0 0 148 148" aria-hidden="true">
+          <circle class="progress-ring-track" cx="74" cy="74" r="70"></circle>
+          <circle id="progressRingFill" class="progress-ring-fill" cx="74" cy="74" r="70"></circle>
+        </svg>
+
+        <div class="gif-circle-frame">
+          <img
+            src="https://files.catbox.moe/o9ixfz.gif"
+            alt="Animasi hamster berputar di mangkok hijau"
+            onerror="this.onerror=null; this.src='https://placehold.co/256x256/E5E3DC/4D6B53?text=Loading';"
+          />
+        </div>
+      </div>
+
+      <!-- Teks Status Minimalis -->
+      <p id="loaderStatusText" class="mt-6 font-mono text-xs tracking-wider text-sagegray uppercase">
+        Memuat index.html...
+      </p>
+    </div>
+  </div>
+
+  <!-- ========================================================================
+       HEADER / NAVIGASI ATAS MINIMALIS
+       ======================================================================== -->
+  <header class="w-full border-b border-hairline bg-alabaster/80 backdrop-blur-sm sticky top-0 z-30">
+    <div class="max-w-4xl mx-auto px-6 sm:px-8 h-16 sm:h-20 flex items-center justify-between">
+      <!-- Brand Logo -->
+      <button
+        type="button"
+        onclick="navigateTo('beranda')"
+        class="font-serif text-2xl sm:text-[26px] tracking-tight text-charcoal hover:text-matcha transition-colors focus:outline-none"
+        aria-label="Kembali ke Beranda Kala."
+      >
+        Kala<span class="text-matcha">.</span>
+      </button>
+
+      <!-- Menu Navigasi -->
+      <nav class="flex items-center gap-6 sm:gap-8 text-sm font-medium" aria-label="Navigasi Utama">
+        <button
+          type="button"
+          data-nav="beranda"
+          onclick="navigateTo('beranda')"
+          class="nav-link text-charcoal is-active py-1"
+        >
+          Beranda
+        </button>
+        <button
+          type="button"
+          data-nav="arsip"
+          onclick="navigateTo('arsip')"
+          class="nav-link text-sagegray hover:text-charcoal py-1"
+        >
+          Arsip
+        </button>
+        <button
+          type="button"
+          data-nav="lab"
+          onclick="navigateTo('lab')"
+          class="nav-link text-sagegray hover:text-charcoal py-1"
+        >
+          Lab
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <!-- ========================================================================
+       KONTEN UTAMA (SIMULASI 3 HALAMAN HTML)
+       ======================================================================== -->
+  <main class="flex-1 w-full max-w-4xl mx-auto px-6 sm:px-8 py-12 sm:py-20">
+
+    <!-- ======================================================================
+         HALAMAN 1: BERANDA (index.html)
+         ====================================================================== -->
+    <section id="page-beranda" class="page-view is-active" aria-labelledby="heading-beranda">
+      <!-- Indikator File HTML -->
+      <div class="flex items-center gap-3 mb-8">
+        <span class="inline-block w-2 h-2 rounded-full bg-matcha"></span>
+        <span class="font-mono text-xs tracking-widest uppercase text-sagegray">
+          01 / index.html
+        </span>
+      </div>
+
+      <!-- Hero Editorial -->
+      <div class="max-w-2xl">
+        <h1
+          id="heading-beranda"
+          class="font-serif text-4xl sm:text-5xl md:text-[56px] leading-[1.12] tracking-tight text-charcoal mb-6"
+        >
+          Jeda singkat yang terasa <span class="italic text-matcha">tenang</span> di antara setiap halaman.
+        </h1>
+
+        <p class="text-base sm:text-lg leading-relaxed text-sagegray mb-10 max-w-xl">
+          Eksperimen antarmuka kecil tentang bagaimana halaman loading tidak harus terasa membosankan. Alih-alih spinner standar, kita membingkai animasi GIF sederhana ke dalam lingkaran rapi dengan ritme durasi yang pas.
+        </p>
+
+        <!-- Tombol Aksi Interaktif -->
+        <div class="flex flex-wrap items-center gap-3 sm:gap-4">
+          <button
+            type="button"
+            onclick="navigateTo('arsip')"
+            class="inline-flex items-center gap-2.5 px-6 py-3.5 rounded-full bg-matcha text-white text-sm font-medium hover:bg-matchahover active:scale-[0.98] transition-all shadow-sm"
+          >
+            <span>Lanjut ke Halaman Berikutnya</span>
+            <span aria-hidden="true">→</span>
+          </button>
+
+          <button
+            type="button"
+            onclick="previewLoadingOnly('Menyegarkan index.html...')"
+            class="inline-flex items-center gap-2 px-5 py-3.5 rounded-full bg-surface border border-hairline text-charcoal text-sm font-medium hover:border-matcha/50 hover:text-matcha active:scale-[0.98] transition-all"
+          >
+            <span>Coba Loading</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Catatan Ringkas di Bawah Hero -->
+      <div class="mt-16 sm:mt-24 pt-8 border-t border-hairline grid grid-cols-1 sm:grid-cols-3 gap-6 sm:gap-8">
+        <div>
+          <p class="font-mono text-[11px] uppercase tracking-widest text-sagegray mb-2">Bentuk Frame</p>
+          <p class="text-sm text-charcoal leading-relaxed">
+            Potongan lingkaran 128px dengan <code class="font-mono text-xs text-matcha">object-fit: cover</code> agar GIF kotak tampil proporsional.
+          </p>
+        </div>
+        <div>
+          <p class="font-mono text-[11px] uppercase tracking-widest text-sagegray mb-2">Durasi Ideal</p>
+          <p class="text-sm text-charcoal leading-relaxed">
+            Default <span id="currentDelayBadge" class="font-mono text-xs text-matcha">1.35 dtk</span> — cukup untuk melihat animasi tanpa membuat pengunjung jenuh.
+          </p>
+        </div>
+        <div>
+          <p class="font-mono text-[11px] uppercase tracking-widest text-sagegray mb-2">Harmoni Warna</p>
+          <p class="text-sm text-charcoal leading-relaxed">
+            Aksen hijau matcha dipilih untuk menyatu lembut dengan mangkok hijau di dalam GIF.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ======================================================================
+         HALAMAN 2: ARSIP (arsip.html)
+         ====================================================================== -->
+    <section id="page-arsip" class="page-view" aria-labelledby="heading-arsip">
+      <!-- Indikator File HTML -->
+      <div class="flex items-center gap-3 mb-8">
+        <span class="inline-block w-2 h-2 rounded-full bg-matcha"></span>
+        <span class="font-mono text-xs tracking-widest uppercase text-sagegray">
+          02 / arsip.html
+        </span>
+      </div>
+
+      <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-10">
+        <div>
+          <h1
+            id="heading-arsip"
+            class="font-serif text-3xl sm:text-4xl md:text-[44px] leading-tight text-charcoal"
+          >
+            Catatan &amp; Arsip Eksperimen
+          </h1>
+          <p class="text-sm sm:text-base text-sagegray mt-2">
+            Tiga prinsip kecil yang dipakai dalam merancang transisi halaman ini.
+          </p>
+        </div>
+        <span class="font-mono text-xs text-sagegray">3 Entri</span>
+      </div>
+
+      <!-- Daftar Indeks Editorial -->
+      <div class="border-t border-hairline divide-y divide-hairline">
+        <!-- Entri 1 -->
+        <article class="group py-6 sm:py-7 flex flex-col sm:flex-row sm:items-baseline justify-between gap-2 sm:gap-6 hover:bg-surface/70 -mx-4 px-4 rounded-xl transition-colors">
+          <div class="flex items-baseline gap-4 sm:gap-6">
+            <span class="font-mono text-xs text-sagegray shrink-0">2026</span>
+            <div>
+              <h2 class="font-serif text-xl sm:text-2xl text-charcoal group-hover:text-matcha transition-colors">
+                Membingkai GIF Kotak Menjadi Lingkaran
+              </h2>
+              <p class="text-sm text-sagegray mt-1.5 max-w-xl leading-relaxed">
+                Menggabungkan <code class="font-mono text-xs">border-radius: 50%</code>, <code class="font-mono text-xs">overflow: hidden</code>, dan <code class="font-mono text-xs">object-fit: cover</code> untuk menciptakan fokus visual yang bersih.
+              </p>
+            </div>
+          </div>
+          <span class="font-mono text-[11px] uppercase tracking-wider text-matcha shrink-0 sm:ml-4">
+            CSS Layout
+          </span>
+        </article>
+
+        <!-- Entri 2 -->
+        <article class="group py-6 sm:py-7 flex flex-col sm:flex-row sm:items-baseline justify-between gap-2 sm:gap-6 hover:bg-surface/70 -mx-4 px-4 rounded-xl transition-colors">
+          <div class="flex items-baseline gap-4 sm:gap-6">
+            <span class="font-mono text-xs text-sagegray shrink-0">2026</span>
+            <div>
+              <h2 class="font-serif text-xl sm:text-2xl text-charcoal group-hover:text-matcha transition-colors">
+                Progress Ring SVG Sinkron dengan Timer
+              </h2>
+              <p class="text-sm text-sagegray mt-1.5 max-w-xl leading-relaxed">
+                Garis tipis melingkar menggunakan <code class="font-mono text-xs">stroke-dashoffset</code> yang bergerak mulus mengikuti durasi delay JavaScript.
+              </p>
+            </div>
+          </div>
+          <span class="font-mono text-[11px] uppercase tracking-wider text-matcha shrink-0 sm:ml-4">
+            SVG Motion
+          </span>
+        </article>
+
+        <!-- Entri 3 -->
+        <article class="group py-6 sm:py-7 flex flex-col sm:flex-row sm:items-baseline justify-between gap-2 sm:gap-6 hover:bg-surface/70 -mx-4 px-4 rounded-xl transition-colors">
+          <div class="flex items-baseline gap-4 sm:gap-6">
+            <span class="font-mono text-xs text-sagegray shrink-0">2026</span>
+            <div>
+              <h2 class="font-serif text-xl sm:text-2xl text-charcoal group-hover:text-matcha transition-colors">
+                Psikologi Waktu Tunggu yang Tidak Membosankan
+              </h2>
+              <p class="text-sm text-sagegray mt-1.5 max-w-xl leading-relaxed">
+                Transisi sekitar 1 hingga 1.5 detik memberi ruang bagi animasi lucu untuk dinikmati, tanpa terasa menghambat navigasi pengguna.
+              </p>
+            </div>
+          </div>
+          <span class="font-mono text-[11px] uppercase tracking-wider text-matcha shrink-0 sm:ml-4">
+            Interaksi
+          </span>
+        </article>
+      </div>
+
+      <!-- Tombol Navigasi Bawah -->
+      <div class="mt-12 pt-8 border-t border-hairline flex flex-wrap items-center justify-between gap-4">
+        <button
+          type="button"
+          onclick="navigateTo('beranda')"
+          class="inline-flex items-center gap-2 px-5 py-3 rounded-full bg-surface border border-hairline text-charcoal text-sm font-medium hover:border-matcha/50 hover:text-matcha active:scale-[0.98] transition-all"
+        >
+          <span aria-hidden="true">←</span>
+          <span>Kembali ke Beranda</span>
+        </button>
+
+        <button
+          type="button"
+          onclick="navigateTo('lab')"
+          class="inline-flex items-center gap-2.5 px-6 py-3 rounded-full bg-matcha text-white text-sm font-medium hover:bg-matchahover active:scale-[0.98] transition-all shadow-sm"
+        >
+          <span>Buka Halaman Lab</span>
+          <span aria-hidden="true">→</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- ======================================================================
+         HALAMAN 3: LAB (lab.html)
+         ====================================================================== -->
+    <section id="page-lab" class="page-view" aria-labelledby="heading-lab">
+      <!-- Indikator File HTML -->
+      <div class="flex items-center gap-3 mb-8">
+        <span class="inline-block w-2 h-2 rounded-full bg-matcha"></span>
+        <span class="font-mono text-xs tracking-widest uppercase text-sagegray">
+          03 / lab.html
+        </span>
+      </div>
+
+      <div class="max-w-2xl">
+        <h1
+          id="heading-lab"
+          class="font-serif text-3xl sm:text-4xl md:text-[44px] leading-tight text-charcoal mb-3"
+        >
+          Uji Coba Ritme Loading
+        </h1>
+        <p class="text-sm sm:text-base text-sagegray leading-relaxed mb-10">
+          Pilih kecepatan delay di bawah ini untuk merasakan perbedaan tempo transisi, lalu tekan tombol uji coba atau berpindah ke halaman lain.
+        </p>
+
+        <!-- Kartu Kontrol Kecepatan -->
+        <div class="bg-surface border border-hairline rounded-2xl p-6 sm:p-8">
+          <div class="flex items-center justify-between mb-5">
+            <span class="font-mono text-xs uppercase tracking-widest text-sagegray">
+              Kecepatan Transisi
+            </span>
+            <span id="labSelectedLabel" class="font-mono text-xs text-matcha font-medium">
+              Aktif: 1.35 detik
+            </span>
+          </div>
+
+          <!-- Pilihan Durasi -->
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-8" role="radiogroup" aria-label="Pilih durasi loading">
+            <button
+              type="button"
+              data-delay="800"
+              onclick="setLoadingDelay(800)"
+              class="delay-option text-left p-4 rounded-xl border border-hairline bg-alabaster/50 hover:border-matcha/50 transition-all"
+            >
+              <div class="text-sm font-semibold text-charcoal">Cepat</div>
+              <div class="font-mono text-xs text-sagegray mt-1">0.8 detik</div>
+            </button>
+
+            <button
+              type="button"
+              data-delay="1350"
+              onclick="setLoadingDelay(1350)"
+              class="delay-option text-left p-4 rounded-xl border border-matcha bg-matcha/5 transition-all"
+            >
+              <div class="flex items-center justify-between">
+                <span class="text-sm font-semibold text-matcha">Pas</span>
+                <span class="font-mono text-[10px] uppercase tracking-wider text-matcha">Default</span>
+              </div>
+              <div class="font-mono text-xs text-sagegray mt-1">1.35 detik</div>
+            </button>
+
+            <button
+              type="button"
+              data-delay="2100"
+              onclick="setLoadingDelay(2100)"
+              class="delay-option text-left p-4 rounded-xl border border-hairline bg-alabaster/50 hover:border-matcha/50 transition-all"
+            >
+              <div class="text-sm font-semibold text-charcoal">Santai</div>
+              <div class="font-mono text-xs text-sagegray mt-1">2.1 detik</div>
+            </button>
+          </div>
+
+          <!-- Tombol Aksi Lab -->
+          <div class="flex flex-wrap items-center gap-3">
+            <button
+              type="button"
+              onclick="previewLoadingOnly('Menguji transisi lab.html...')"
+              class="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-matcha text-white text-sm font-medium hover:bg-matchahover active:scale-[0.98] transition-all shadow-sm"
+            >
+              <span>Tes Transisi Sekarang</span>
+            </button>
+
+            <button
+              type="button"
+              onclick="navigateTo('beranda')"
+              class="inline-flex items-center gap-2 px-5 py-3 rounded-full bg-alabaster border border-hairline text-charcoal text-sm font-medium hover:border-matcha/50 hover:text-matcha active:scale-[0.98] transition-all"
+            >
+              <span aria-hidden="true">←</span>
+              <span>Kembali ke Beranda</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ========================================================================
+       FOOTER MINIMALIS
+       ======================================================================== -->
+  <footer class="w-full border-t border-hairline mt-auto">
+    <div class="max-w-4xl mx-auto px-6 sm:px-8 py-6 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-sagegray">
+      <span class="font-serif text-sm text-charcoal">Kala.</span>
+      <span class="font-mono">Eksperimen HTML &amp; CSS — Circular GIF Loader</span>
+    </div>
+  </footer>
+
+  <!-- ========================================================================
+       JAVASCRIPT: LOGIKA LOADING SCREEN, PROGRESS RING & NAVIGASI HALAMAN
+       ======================================================================== -->
+  <script>
+    // Konfigurasi state aplikasi
+    const APP_STATE = {
+      currentPage: 'beranda',
+      delayMs: 1350,           // Durasi default yang pas & tidak membosankan
+      initialDelayMs: 1100,    // Durasi singkat saat web pertama kali dibuka
+      isTransitioning: false,  // Mencegah klik ganda saat sedang loading
+    };
+
+    // Peta nama file HTML untuk teks status loading
+    const PAGE_FILES = {
+      beranda: 'index.html',
+      arsip: 'arsip.html',
+      lab: 'lab.html',
+    };
+
+    // Referensi elemen DOM
+    const loaderOverlay = document.getElementById('loaderOverlay');
+    const loaderStatusText = document.getElementById('loaderStatusText');
+    const progressRingFill = document.getElementById('progressRingFill');
+    const currentDelayBadge = document.getElementById('currentDelayBadge');
+    const labSelectedLabel = document.getElementById('labSelectedLabel');
+
+    // Keliling lingkaran SVG (r = 70 -> 2 * PI * 70 ≈ 439.82)
+    const RING_CIRCUMFERENCE = 439.82;
+
+    /**
+     * Menjalankan animasi progress ring SVG dari 0% ke 100% sesuai durasi loading.
+     * @param {number} durationMs - Durasi pengisian ring dalam milidetik.
+     */
+    function animateProgressRing(durationMs) {
+      // Reset posisi garis ke 0% tanpa transisi
+      progressRingFill.style.transition = 'none';
+      progressRingFill.style.strokeDashoffset = RING_CIRCUMFERENCE;
+
+      // Paksa browser membaca layout agar reset diterapkan sebelum animasi mulai
+      progressRingFill.getBoundingClientRect();
+
+      // Mulai animasi mengisi melingkar secara halus
+      progressRingFill.style.transition = `stroke-dashoffset ${durationMs}ms cubic-bezier(0.22, 1, 0.36, 1)`;
+      progressRingFill.style.strokeDashoffset = '0';
+    }
+
+    /**
+     * Menampilkan loading overlay dengan teks status dan durasi tertentu.
+     * @param {string} statusText - Teks status di bawah GIF.
+     * @param {number} durationMs - Lama waktu loading.
+     * @param {Function} onComplete - Callback yang dijalankan tepat sebelum loader ditutup.
+     */
+    function runLoader(statusText, durationMs, onComplete) {
+      if (APP_STATE.isTransitioning) return;
+      APP_STATE.isTransitioning = true;
+
+      loaderStatusText.textContent = statusText;
+      loaderOverlay.classList.add('is-visible');
+      animateProgressRing(durationMs);
+
+      setTimeout(() => {
+        if (typeof onComplete === 'function') {
+          onComplete();
+        }
+        loaderOverlay.classList.remove('is-visible');
+
+        // Beri jeda singkat untuk animasi fade-out selesai sebelum membuka kunci klik
+        setTimeout(() => {
+          APP_STATE.isTransitioning = false;
+        }, 320);
+      }, durationMs);
+    }
+
+    /**
+     * Memperbarui tampilan halaman aktif dan indikator menu navigasi.
+     * @param {string} pageKey - 'beranda' | 'arsip' | 'lab'
+     */
+    function switchPageView(pageKey) {
+      // Sembunyikan semua halaman
+      document.querySelectorAll('.page-view').forEach((section) => {
+        section.classList.remove('is-active', 'is-shown');
+      });
+
+      // Tampilkan halaman tujuan dengan animasi masuk halus
+      const targetSection = document.getElementById(`page-${pageKey}`);
+      if (targetSection) {
+        targetSection.classList.add('is-active');
+        // Gunakan requestAnimationFrame agar transisi opacity/transform berjalan mulus
+        requestAnimationFrame(() => {
+          requestAnimationFrame(() => {
+            targetSection.classList.add('is-shown');
+          });
+        });
+      }
+
+      // Perbarui status aktif pada menu navigasi atas
+      document.querySelectorAll('[data-nav]').forEach((btn) => {
+        const isMatch = btn.getAttribute('data-nav') === pageKey;
+        btn.classList.toggle('is-active', isMatch);
+        btn.classList.toggle('text-charcoal', isMatch);
+        btn.classList.toggle('text-sagegray', !isMatch);
+      });
+
+      APP_STATE.currentPage = pageKey;
+      window.scrollTo({ top: 0, behavior: 'instant' });
+    }
+
+    /**
+     * Berpindah ke halaman lain dengan memicu loading screen GIF hamster.
+     * @param {string} targetPage - 'beranda' | 'arsip' | 'lab'
+     */
+    function navigateTo(targetPage) {
+      if (APP_STATE.isTransitioning) return;
+
+      // Jika user mengklik halaman yang sedang aktif, cukup segarkan ringan
+      const fileName = PAGE_FILES[targetPage] || 'halaman.html';
+      const statusMsg =
+        targetPage === APP_STATE.currentPage
+          ? `Menyegarkan ${fileName}...`
+          : `Membuka ${fileName}...`;
+
+      runLoader(statusMsg, APP_STATE.delayMs, () => {
+        switchPageView(targetPage);
+      });
+    }
+
+    /**
+     * Menampilkan loading screen tanpa berpindah halaman (untuk tombol "Coba Loading" / "Tes Transisi").
+     * @param {string} customText - Pesan status opsional.
+     */
+    function previewLoadingOnly(customText) {
+      runLoader(customText || 'Memuat halaman...', APP_STATE.delayMs);
+    }
+
+    /**
+     * Mengubah durasi delay loading dari halaman Lab.
+     * @param {number} ms - Durasi baru dalam milidetik.
+     */
+    function setLoadingDelay(ms) {
+      APP_STATE.delayMs = ms;
+      const secondsText = (ms / 1000).toFixed(ms === 1350 ? 2 : 1);
+
+      // Perbarui label teks di Beranda & Lab
+      if (currentDelayBadge) currentDelayBadge.textContent = `${secondsText} dtk`;
+      if (labSelectedLabel) labSelectedLabel.textContent = `Aktif: ${secondsText} detik`;
+
+      // Perbarui styling tombol pilihan yang aktif
+      document.querySelectorAll('.delay-option').forEach((btn) => {
+        const btnDelay = Number(btn.getAttribute('data-delay'));
+        const isSelected = btnDelay === ms;
+
+        btn.classList.toggle('border-matcha', isSelected);
+        btn.classList.toggle('bg-matcha/5', isSelected);
+        btn.classList.toggle('border-hairline', !isSelected);
+        btn.classList.toggle('bg-alabaster/50', !isSelected);
+
+        const titleEl = btn.querySelector('div:first-child');
+        if (titleEl) {
+          titleEl.classList.toggle('text-matcha', isSelected);
+          titleEl.classList.toggle('text-charcoal', !isSelected);
+        }
+      });
+    }
+
+    // Inisialisasi saat halaman pertama kali dibuka
+    window.addEventListener('DOMContentLoaded', () => {
+      // Jalankan loading singkat di awal, lalu tampilkan halaman Beranda
+      runLoader('Memuat index.html...', APP_STATE.initialDelayMs, () => {
+        switchPageView('beranda');
+      });
+    });
+  </script>
+</body>
+</html>
